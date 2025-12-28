@@ -1,0 +1,115 @@
+--[[
+    COMANDO PARA EXECUTAR:
+    loadstring(game:HttpGet("raw.githubusercontent.com"))()
+]]
+
+-- EXECUTE O CÓDIGO ABAIXO NO SEU EXECUTOR PARA TESTAR A GUI AGORA:
+
+_G.AutoFarm = true
+_G.HopEnabled = true
+_G.FruitCollect = true
+_G.StopOnRareItems = true
+_G.TargetBeli = 10000000
+_G.HopWaitTime = 150 
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Parent = game.CoreGui
+local Main = Instance.new("Frame")
+Main.Size = UDim2.new(0, 260, 0, 420)
+Main.Position = UDim2.new(0.1, 0, 0.2, 0)
+Main.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+Main.Active = true
+Main.Draggable = true
+Main.Parent = ScreenGui
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 40)
+Title.Text = "MEU FARM CUSTOM 2025"
+Title.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.Parent = Main
+
+local function CreateToggle(text, pos, varName)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0, 240, 0, 35)
+    btn.Position = pos
+    btn.Text = text .. ": " .. (_G[varName] and "ON" or "OFF")
+    btn.BackgroundColor3 = _G[varName] and Color3.fromRGB(0, 120, 0) or Color3.fromRGB(120, 0, 0)
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.Parent = Main
+    btn.MouseButton1Click:Connect(function()
+        _G[varName] = not _G[varName]
+        btn.Text = text .. ": " .. (_G[varName] and "ON" or "OFF")
+        btn.BackgroundColor3 = _G[varName] and Color3.fromRGB(0, 120, 0) or Color3.fromRGB(120, 0, 0)
+    end)
+end
+
+CreateToggle("Auto Baús (Ouro/Dia)", UDim2.new(0, 10, 0, 50), "AutoFarm")
+CreateToggle("Server Hop", UDim2.new(0, 10, 0, 95), "HopEnabled")
+CreateToggle("Coletar Frutas", UDim2.new(0, 10, 0, 140), "FruitCollect")
+CreateToggle("Travar se achar Raro", UDim2.new(0, 10, 0, 185), "StopOnRareItems")
+
+local function CreateInput(placeholder, pos, varName)
+    local box = Instance.new("TextBox")
+    box.Size = UDim2.new(0, 240, 0, 35)
+    box.Position = pos
+    box.PlaceholderText = placeholder
+    box.Text = tostring(_G[varName])
+    box.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    box.TextColor3 = Color3.fromRGB(255, 255, 255)
+    box.Parent = Main
+    box.FocusLost:Connect(function() _G[varName] = tonumber(box.Text) or 0 end)
+end
+
+CreateInput("Meta de Dinheiro", UDim2.new(0, 10, 0, 230), "TargetBeli")
+CreateInput("Tempo p/ Hop (Segundos)", UDim2.new(0, 10, 0, 275), "HopWaitTime")
+
+local Status = Instance.new("TextLabel")
+Status.Size = UDim2.new(1, 0, 0, 100)
+Status.Position = UDim2.new(0, 0, 0, 315)
+Status.Text = "Status: Aguardando..."
+Status.TextColor3 = Color3.fromRGB(0, 255, 200)
+Status.BackgroundTransparency = 1
+Status.TextWrapped = true
+Status.Parent = Main
+
+local function SmartHop()
+    Status.Text = "Status: Buscando server antigo..."
+    local url = "games.roblox.com" .. game.PlaceId .. "/servers/Public?sortOrder=Desc&limit=100"
+    pcall(function()
+        local result = game:GetService("HttpService"):JSONDecode(game:HttpGet(url))
+        for _, v in pairs(result.data) do
+            if v.playing < v.maxPlayers and v.id ~= game.JobId then
+                game:GetService("TeleportService"):TeleportToPlaceInstance(game.PlaceId, v.id, game.Players.LocalPlayer)
+            end
+        end
+    end)
+end
+
+task.spawn(function()
+    local startTime = tick()
+    while task.wait(3) do
+        local p = game.Players.LocalPlayer
+        if _G.StopOnRareItems then
+            if p.Backpack:FindFirstChild("God's Chalice") or p.Character:FindFirstChild("God's Chalice") or 
+               p.Backpack:FindFirstChild("Fist of Darkness") or p.Character:FindFirstChild("Fist of Darkness") then
+                _G.AutoFarm = false; _G.HopEnabled = false
+                Status.Text = "!!! ITEM RARO ENCONTRADO !!!"
+                return
+            end
+        end
+        if p.leaderstats.Beli.Value >= _G.TargetBeli then _G.AutoFarm = false; _G.HopEnabled = false end
+        
+        local valiosos = 0
+        local items = false
+        for _, v in pairs(workspace:GetChildren()) do
+            if (v.Name:find("Gold") or v.Name:find("Diamond")) then valiosos = valiosos + 1; items = true
+            elseif _G.FruitCollect and v:IsA("Tool") and (v.Name:find("Fruit") or v.Name:find("Fruta")) then
+                items = true; p.Character.HumanoidRootPart.CFrame = v.Handle.CFrame
+            end
+        end
+        
+        if _G.HopEnabled and (not items or (tick() - startTime) >= _G.HopWaitTime) then SmartHop() end
+        Status.Text = string.format("Status: Monitorando...\nBaús: %d\nTempo: %ds", valiosos, math.floor(tick() - startTime))
+    end
+end)
